@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>POLARIS: Antarctic Iceberg Navigation & Ship Fuel Optimization</title>
+  
+  <!-- Leaflet CSS for Polar Cartography -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  
+  <!-- Application CSS -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- ==================== TACTICAL BRIDGE HEADER ==================== -->
+  <header class="bridge-header">
+    <div class="brand-section">
+      <div class="brand-icon">🧊</div>
+      <div>
+        <div class="brand-title">POLARIS // ANTARCTIC OPERATIONS</div>
+        <div style="font-size: 0.7rem; color: #64748b; font-family: var(--font-mono);">ICEBERG TACTICAL ROUTING & AI FUEL DECARBONIZATION</div>
+      </div>
+      <span class="brand-tag">v2.4 POLAR-AI</span>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="bridge" onclick="POLAR_APP.switchTab('bridge')">
+        <span>🧭</span> Tactical Bridge & Map
+      </button>
+      <button class="nav-tab" data-tab="ml-studio" onclick="POLAR_APP.switchTab('ml-studio')">
+        <span>🧠</span> AI Model Studio
+      </button>
+      <button class="nav-tab" data-tab="fuel" onclick="POLAR_APP.switchTab('fuel')">
+        <span>⛽</span> Fuel & IMO CII
+      </button>
+      <button class="nav-tab" data-tab="telemetry" onclick="POLAR_APP.switchTab('telemetry')">
+        <span>📡</span> Live Sensors & Simulator
+      </button>
+    </nav>
+
+    <!-- System Status & Sound Controls -->
+    <div class="header-status">
+      <div id="bridge-hazard-badge" class="status-badge">
+        <div class="pulse-dot"></div>
+        <span>TACTICAL BRIDGE ONLINE</span>
+      </div>
+      <button id="btn-audio-toggle" class="btn-secondary" style="padding: 5px 10px;" onclick="toggleAudioMute()">
+        <span id="audio-icon">🔊</span> Radar Audio
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== TAB 1: TACTICAL BRIDGE & POLAR MAP ==================== -->
+  <main id="bridge-tab" class="tab-content active">
+    <div class="bridge-grid">
+      
+      <!-- Left Controls & Telemetry Column -->
+      <div class="telemetry-sidebar">
+        <!-- Vessel & Voyage Selector Card -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>🚢</span> Active Polar Vessel</span>
+          </div>
+          <div class="panel-body">
+            <div style="margin-bottom: 12px;">
+              <label class="metric-label">Vessel Class & Polar Rating</label>
+              <select id="vessel-select" class="select-polar"></select>
+            </div>
+            <div>
+              <label class="metric-label">Expedition Voyage Track</label>
+              <select id="route-select" class="select-polar"></select>
+            </div>
+            <div style="margin-top: 10px; font-size: 0.75rem; color: #94a3b8;" id="active-route-desc">
+              Transiting Drake Passage into Antarctic Peninsula.
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Gauges Card -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>⚡</span> Real-Time Navigation Telemetry</span>
+          </div>
+          <div class="panel-body">
+            <div class="stat-metric-row">
+              <div class="metric-box featured">
+                <div class="metric-label">Fuel Burn Rate</div>
+                <div class="metric-value" id="hud-fuel-rate">1.45<span class="metric-unit">t/h</span></div>
+              </div>
+              <div class="metric-box featured">
+                <div class="metric-label">Daily Projected</div>
+                <div class="metric-value" id="hud-daily-fuel">34.8<span class="metric-unit">t/day</span></div>
+              </div>
+            </div>
+
+            <div class="stat-metric-row" style="margin-top: 10px;">
+              <div class="metric-box">
+                <div class="metric-label">Speed Over Ground</div>
+                <div class="metric-value" id="hud-speed">13.5<span class="metric-unit">kts</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Gyro Heading</div>
+                <div class="metric-value" id="hud-heading">165<span class="metric-unit">°</span></div>
+              </div>
+            </div>
+
+            <div class="stat-metric-row" style="margin-top: 10px;">
+              <div class="metric-box">
+                <div class="metric-label">Ice Concentration</div>
+                <div class="metric-value" id="hud-ice-conc">15<span class="metric-unit">%</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Ice Thickness</div>
+                <div class="metric-value" id="hud-ice-thick">0.35<span class="metric-unit">m</span></div>
+              </div>
+            </div>
+
+            <div class="stat-metric-row" style="margin-top: 10px;">
+              <div class="metric-box">
+                <div class="metric-label">Ice Resistance</div>
+                <div class="metric-value" id="hud-resistance">280<span class="metric-unit">kN</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Engine Load</div>
+                <div class="metric-value" id="hud-engine-load">64<span class="metric-unit">%</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Voyage Progress Card -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>🧭</span> Voyage Progress & Bunkering</span>
+          </div>
+          <div class="panel-body">
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 6px;">
+              <span class="text-slate-400">Route Waypoint Progress:</span>
+              <span class="font-mono text-cyan-core" id="hud-progress-pct">0%</span>
+            </div>
+            <div class="progress-bar-container">
+              <div id="voyage-progress-bar" class="progress-bar-fill"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 0.78rem;">
+              <div>
+                <span class="text-slate-400">Total Distance:</span>
+                <span class="font-mono text-white ml-1" id="hud-voyage-dist">0 NM</span>
+              </div>
+              <div>
+                <span class="text-slate-400">Cumulative Fuel:</span>
+                <span class="font-mono text-cyan-core ml-1" id="hud-cum-fuel">0 MT</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Polar Interactive Map Column -->
+      <div class="map-wrapper">
+        <div id="polar-map"></div>
+
+        <!-- Map HUD Overlay Top-Left -->
+        <div class="map-hud-overlay">
+          <div class="hud-chip">LAT: <span class="val" id="hud-lat">-55.80°S</span></div>
+          <div class="hud-chip">LNG: <span class="val" id="hud-lng">-67.20°W</span></div>
+          <div class="hud-chip">NEAREST ICEBERG: <span class="val" id="hud-nearest-berg">None</span></div>
+          <div class="hud-chip">HAZARD INDEX: <span class="val text-rose-400" id="hud-hazard-idx">12%</span></div>
+        </div>
+
+        <!-- Route Mode Selector Top-Right -->
+        <div class="route-selector-bar">
+          <button class="route-btn active-eco" id="btn-route-eco" onclick="setRouteMode('eco')">
+            🌱 AI Eco-Route (Optimal Leads)
+          </button>
+          <button class="route-btn" id="btn-route-direct" onclick="setRouteMode('direct')">
+            ⚡ Direct Route (Heavy Ice)
+          </button>
+          <button class="route-btn" id="btn-route-safety" onclick="setRouteMode('safety')">
+            🛡️ Safety Perimeter
+          </button>
+        </div>
+
+        <!-- Tactical Polar Radar HUD Bottom-Left -->
+        <div class="radar-overlay-card">
+          <div class="radar-header">
+            <span>TACTICAL RADAR HORIZON</span>
+            <span style="color: var(--eco-emerald);">24 NM SWEEP</span>
+          </div>
+          <canvas id="radar-canvas" width="180" height="180"></canvas>
+          <div style="font-size: 0.65rem; color: #64748b; margin-top: 4px; font-family: var(--font-mono);">
+            TRACKING DRIFTING ICEBERGS & BERGY BITS
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Tactical Actions & Proximity Warnings Column -->
+      <div class="telemetry-sidebar">
+        <!-- Live AI Speed Recommendation -->
+        <div class="glass-panel" style="border-color: rgba(16, 185, 129, 0.4);">
+          <div class="panel-header" style="background: rgba(16, 185, 129, 0.08);">
+            <span class="panel-title" style="color: var(--eco-emerald);"><span>🌱</span> AI Eco-Steaming Advisor</span>
+          </div>
+          <div class="panel-body">
+            <p style="font-size: 0.78rem; color: #cbd5e1; line-height: 1.4;">
+              Based on current ice compression and engine SFOC efficiency curve:
+            </p>
+            <div style="margin: 14px 0; text-align: center; background: rgba(5, 11, 20, 0.6); padding: 10px; border-radius: 8px;">
+              <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase;">Recommended Transit Speed</div>
+              <div style="font-size: 1.8rem; font-weight: 800; color: var(--eco-emerald); font-family: var(--font-mono);" id="eco-speed-rec">11.5 Knots</div>
+              <div style="font-size: 0.72rem; color: #34d399;">Avoids heavy bow cavitation in icepack</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem;">
+              <span class="text-slate-400">Fuel Savings vs Full Power:</span>
+              <span class="font-mono text-eco-emerald font-bold" id="eco-fuel-savings-rate">22%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Iceberg Contacts & Collision Warnings -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>⚠️</span> Monitored Antarctic Icebergs</span>
+          </div>
+          <div class="panel-body" style="padding: 10px 12px; font-size: 0.75rem;">
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 6px; padding: 8px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 700; color: #f87171;">
+                  <span>A23a (World Largest)</span>
+                  <span>CRITICAL</span>
+                </div>
+                <div style="font-size: 0.7rem; color: #fca5a5; margin-top: 2px;">
+                  3,880 km² • Drifting 1.35 kts @ 038° • Weddell Sea Outflow
+                </div>
+              </div>
+
+              <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; padding: 8px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 700; color: #fbbf24;">
+                  <span>A-76A Remnants</span>
+                  <span>HIGH RISK</span>
+                </div>
+                <div style="font-size: 0.7rem; color: #fde68a; margin-top: 2px;">
+                  1,240 km² • Drifting 1.1 kts @ 045° • South Scotia Sea
+                </div>
+              </div>
+
+              <div style="background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 8px;">
+                <div style="display: flex; justify-content: space-between; font-weight: 700; color: #7dd3fc;">
+                  <span>D-28 (Mighty Cow)</span>
+                  <span>MODERATE</span>
+                </div>
+                <div style="font-size: 0.7rem; color: #bae6fd; margin-top: 2px;">
+                  600 km² • Drifting 0.8 kts @ 065° • East Antarctica
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fast Actions Card -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>🎮</span> Bridge Tactical Actions</span>
+          </div>
+          <div class="panel-body" style="display: flex; flex-direction: column; gap: 8px;">
+            <button class="btn-polar" style="width: 100%;" onclick="POLAR_APP.logCurrentTelemetry(true)">
+              <span>💾</span> Log Telemetry to ML Dataset
+            </button>
+            <button class="btn-secondary" style="width: 100%;" onclick="POLAR_APP.switchTab('ml-studio')">
+              <span>🧠</span> Open AI Training Studio
+            </button>
+            <button class="btn-secondary" style="width: 100%;" onclick="centerOnShip()">
+              <span>🎯</span> Center Map on Ship
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== TAB 2: IN-BROWSER AI MODEL STUDIO ==================== -->
+  <main id="ml-studio-tab" class="tab-content">
+    <div class="ml-studio-grid">
+      
+      <!-- Hyperparameter & Model Configuration -->
+      <div class="ml-control-card">
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>⚙️</span> In-Browser Neural Network Studio</span>
+          </div>
+          <div class="panel-body">
+            <p style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 14px;">
+              Train an in-browser Deep Neural Network (Multi-Layer Perceptron) using 1,250+ calibrated Antarctic expedition voyage logs to predict ship fuel consumption and ice collision risk.
+            </p>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <span class="name">Training Epochs</span>
+                <span class="curr-val" id="val-epochs">40</span>
+              </div>
+              <input type="range" id="param-epochs" min="10" max="150" value="40" step="5" oninput="document.getElementById('val-epochs').innerText = this.value" />
+            </div>
+
+            <div class="hyperparam-grid">
+              <div>
+                <label class="metric-label">Learning Rate</label>
+                <select id="param-lr" class="select-polar">
+                  <option value="0.003">0.003 (Gentle)</option>
+                  <option value="0.008" selected>0.008 (Balanced)</option>
+                  <option value="0.015">0.015 (Aggressive)</option>
+                  <option value="0.03">0.03 (Fast)</option>
+                </select>
+              </div>
+              <div>
+                <label class="metric-label">Batch Size</label>
+                <select id="param-batch-size" class="select-polar">
+                  <option value="16">16 (Fine)</option>
+                  <option value="32" selected>32 (Standard)</option>
+                  <option value="64">64 (Fast)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="hyperparam-grid" style="margin-top: 12px;">
+              <div>
+                <label class="metric-label">Hidden Layer 1</label>
+                <select id="param-hidden1" class="select-polar">
+                  <option value="16">16 Neurons</option>
+                  <option value="24" selected>24 Neurons</option>
+                  <option value="32">32 Neurons</option>
+                </select>
+              </div>
+              <div>
+                <label class="metric-label">Hidden Layer 2</label>
+                <select id="param-hidden2" class="select-polar">
+                  <option value="8">8 Neurons</option>
+                  <option value="12" selected>12 Neurons</option>
+                  <option value="16">16 Neurons</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top: 20px;">
+              <button id="btn-train-model" class="btn-polar" style="width: 100%; padding: 12px;" onclick="POLAR_APP.trainModel()">
+                <span>⚡</span> Start Neural Model Training
+              </button>
+            </div>
+
+            <div style="display: flex; gap: 8px; margin-top: 10px;">
+              <button class="btn-secondary" style="flex: 1;" onclick="POLAR_APP.logCurrentTelemetry(true)">
+                <span>📥</span> Log Telemetry
+              </button>
+              <button class="btn-secondary" style="flex: 1;" onclick="POLAR_APP.exportDatasetCSV()">
+                <span>📤</span> Export CSV
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real-Time Inference Playground -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>🔮</span> Real-Time Model Inference</span>
+          </div>
+          <div class="panel-body">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <span style="font-size: 0.75rem; color: #94a3b8;">Active Model:</span>
+              <span id="pred-model-status" style="font-size: 0.75rem; font-weight: 600; color: var(--cyan-core);">
+                AI Neural Net Model
+              </span>
+            </div>
+
+            <div class="stat-metric-row">
+              <div class="metric-box featured">
+                <div class="metric-label">Predicted Fuel Burn</div>
+                <div class="metric-value text-cyan-core" id="pred-fuel-val">-- MT/day</div>
+              </div>
+              <div class="metric-box featured">
+                <div class="metric-label">Predicted Hazard</div>
+                <div class="metric-value text-rose-400" id="pred-hazard-val">-- %</div>
+              </div>
+            </div>
+
+            <div style="margin-top: 10px; font-size: 0.75rem; display: flex; justify-content: space-between;">
+              <span class="text-slate-400">Inference Confidence:</span>
+              <span class="font-mono text-emerald-400 font-bold" id="pred-confidence">94%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Training Visualizer & Loss Curves -->
+      <div class="training-visualizer-card">
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>📈</span> Real-Time Training Convergence (Loss vs Epochs)</span>
+            <div style="display: flex; gap: 14px; font-family: var(--font-mono); font-size: 0.75rem;">
+              <span style="color: var(--cyan-core);">━ Training Loss (MSE)</span>
+              <span style="color: var(--eco-emerald);">┅ Validation Loss</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrapper">
+              <div class="chart-header">
+                <div>
+                  Epoch: <span id="train-epoch-curr" class="font-mono text-white">0</span> / 
+                  <span id="train-epoch-total" class="font-mono text-slate-400">40</span>
+                </div>
+                <div>
+                  Train MSE: <span id="train-mse-loss" class="font-mono text-cyan-core">--</span> | 
+                  Val MSE: <span id="train-val-loss" class="font-mono text-emerald-400">--</span> | 
+                  R²: <span id="train-r2-score" class="font-mono text-white">--</span>
+                </div>
+              </div>
+              <canvas id="loss-chart-canvas" width="760" height="220" style="width: 100%; height: 220px;"></canvas>
+              <div class="progress-bar-container">
+                <div id="train-progress-fill" class="progress-bar-fill"></div>
+              </div>
+            </div>
+
+            <!-- Model Evaluation Scorecard -->
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px;">
+              <div class="metric-box">
+                <div class="metric-label">Model Accuracy (R²)</div>
+                <div class="metric-value" id="eval-r2-final">0.962</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">MAE (Fuel Burn)</div>
+                <div class="metric-value" id="eval-mae-fuel">0.82 <span class="metric-unit">t/day</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">MAE (Hazard Index)</div>
+                <div class="metric-value" id="eval-mae-haz">1.4 <span class="metric-unit">%</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">RMSE Loss</div>
+                <div class="metric-value" id="eval-rmse">1.15</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature Sensitivity Analysis & Dataset Viewer -->
+        <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 18px;">
+          <!-- Feature Importance -->
+          <div class="glass-panel">
+            <div class="panel-header">
+              <span class="panel-title"><span>📊</span> Feature Importance (Sensitivity)</span>
+            </div>
+            <div class="panel-body">
+              <p style="font-size: 0.72rem; color: #94a3b8; margin-bottom: 10px;">
+                Impact of polar environmental factors on ship fuel consumption rate:
+              </p>
+              <div class="feature-bars" id="feature-bars-container"></div>
+            </div>
+          </div>
+
+          <!-- Dataset Table -->
+          <div class="glass-panel">
+            <div class="panel-header">
+              <span class="panel-title"><span>📋</span> Antarctic Expedition Dataset</span>
+              <span id="dataset-row-count" class="font-mono text-xs text-cyan-core">1,250 samples</span>
+            </div>
+            <div class="panel-body" style="padding: 10px;">
+              <div class="dataset-table-container">
+                <table class="polar-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Class</th>
+                      <th>Speed</th>
+                      <th>Ice %</th>
+                      <th>Thick</th>
+                      <th>Wind</th>
+                      <th>Swell</th>
+                      <th>Fuel (t)</th>
+                      <th>Risk</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dataset-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ==================== TAB 3: FUEL EFFICIENCY & IMO CII ==================== -->
+  <main id="fuel-tab" class="tab-content">
+    <div class="fuel-dashboard-grid">
+      
+      <!-- IMO Carbon Intensity Indicator (CII) Rating -->
+      <div class="glass-panel cii-rating-card">
+        <div class="panel-title" style="font-size: 1.1rem; color: var(--ice-blue);">
+          <span>🏛️</span> IMO Carbon Intensity Indicator (CII Rating)
+        </div>
+        <p style="font-size: 0.8rem; color: #94a3b8; max-width: 480px; margin-top: 6px;">
+          Mandatory IMO MARPOL Annex VI decarbonization metric measuring grams of CO2 emitted per cargo deadweight capacity and nautical mile traveled.
+        </p>
+
+        <div id="cii-badge" class="cii-badge-display" style="color: var(--eco-emerald); border: 3px solid var(--eco-emerald);">
+          A
+        </div>
+
+        <div id="cii-desc" style="font-weight: 700; font-size: 1.1rem; color: #ffffff;">
+          Major Superior Compliance
+        </div>
+
+        <div style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--cyan-core); margin-top: 4px;" id="cii-eeoi-val">
+          4.82 g CO2 / t-NM
+        </div>
+
+        <!-- Visual A-E Scale Bar -->
+        <div class="cii-scale-bar">
+          <div class="cii-grade-segment grade-a">A</div>
+          <div class="cii-grade-segment grade-b">B</div>
+          <div class="cii-grade-segment grade-c">C</div>
+          <div class="cii-grade-segment grade-d">D</div>
+          <div class="cii-grade-segment grade-e">E</div>
+        </div>
+        <div style="display: flex; justify-content: space-between; width: 100%; font-size: 0.7rem; color: #64748b; margin-top: 4px;">
+          <span>Superior (&lt; 0.78 Benchmark)</span>
+          <span>Standard</span>
+          <span>Penalty (&gt; 1.25 Benchmark)</span>
+        </div>
+      </div>
+
+      <!-- Route Decarbonization Comparison (AI vs Direct) -->
+      <div class="glass-panel">
+        <div class="panel-header">
+          <span class="panel-title"><span>🌱</span> Route Decarbonization Comparison</span>
+        </div>
+        <div class="panel-body">
+          <p style="font-size: 0.8rem; color: #cbd5e1; margin-bottom: 12px;">
+            Comparative analysis between the direct high-ice route vs the AI Eco-route utilizing leads and polynyas:
+          </p>
+
+          <table class="route-comparison-table">
+            <thead>
+              <tr>
+                <th>Voyage Parameter</th>
+                <th style="color: var(--warn-amber);">Direct Route (Pack Ice)</th>
+                <th style="color: var(--cyan-core);">POLARIS AI Eco-Route</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Transit Distance</td>
+                <td id="cmp-direct-dist" class="font-mono">640 NM</td>
+                <td id="cmp-eco-dist" class="font-mono text-cyan-core">691 NM (+8%)</td>
+              </tr>
+              <tr>
+                <td>Estimated Fuel Burn</td>
+                <td id="cmp-direct-fuel" class="font-mono text-rose-400 font-bold">112.4 MT</td>
+                <td id="cmp-eco-fuel" class="font-mono text-emerald-400 font-bold">81.6 MT</td>
+              </tr>
+              <tr>
+                <td>Bunkering Cost Savings</td>
+                <td class="font-mono text-slate-400">$0 Baseline</td>
+                <td id="cmp-cost-saved" class="font-mono text-emerald-400 font-bold">$26,180</td>
+              </tr>
+              <tr>
+                <td>CO2 Emissions Averted</td>
+                <td class="font-mono text-slate-400">--</td>
+                <td id="cmp-co2-saved" class="font-mono text-emerald-400 font-bold">98.8 MT CO2</td>
+              </tr>
+              <tr>
+                <td>Expected CII Rating</td>
+                <td id="cmp-direct-cii" class="font-mono text-rose-400 font-bold">D (Inferior)</td>
+                <td id="cmp-eco-cii" class="font-mono text-emerald-400 font-bold">A (Superior)</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="margin-top: 18px; padding: 12px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; font-size: 0.78rem;">
+            <div style="font-weight: 700; color: var(--eco-emerald);">AI POLAR DECISION RATIONALE</div>
+            <p style="color: #cbd5e1; margin-top: 4px;">
+              Although the AI Eco-route is slightly longer (+8% in distance), avoiding the compressive multi-year ice floes in the central Weddell gyre reduces hydrodynamic hull resistance by over 55%, yielding a net 27% reduction in total bunker fuel consumption and preserving vessel hull coating integrity.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ==================== TAB 4: LIVE TELEMETRY & SENSORS SIMULATOR ==================== -->
+  <main id="telemetry-tab" class="tab-content">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+      
+      <!-- Interactive Environmental Tuning Sliders -->
+      <div class="glass-panel">
+        <div class="panel-header">
+          <span class="panel-title"><span>🎛️</span> Real-Time Environmental Sensor Tuning</span>
+        </div>
+        <div class="panel-body">
+          <p style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px;">
+            Adjust live sensor inputs. The physics resistance engine and AI model respond immediately:
+          </p>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Speed Over Ground (SOG)</span>
+              <span class="curr-val" id="val-speed">13.5 kts</span>
+            </div>
+            <input type="range" id="slider-speed" min="3" max="20" step="0.5" value="13.5" oninput="onManualSensorChange('speed_knots', this.value)" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Ice Concentration</span>
+              <span class="curr-val" id="val-ice-conc">15 %</span>
+            </div>
+            <input type="range" id="slider-ice-conc" min="0" max="100" step="1" value="15" oninput="onManualSensorChange('ice_concentration_pct', this.value)" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Ice Thickness</span>
+              <span class="curr-val" id="val-ice-thick">0.35 m</span>
+            </div>
+            <input type="range" id="slider-ice-thick" min="0" max="3.5" step="0.05" value="0.35" oninput="onManualSensorChange('ice_thickness_m', this.value)" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Compressive Ice Scale (0 = None, 3 = Heavy Ridges)</span>
+              <span class="curr-val" id="val-compressive">0</span>
+            </div>
+            <input type="range" id="slider-compressive" min="0" max="3" step="1" value="0" oninput="onManualSensorChange('compressive_scale', this.value)" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Swell Height</span>
+              <span class="curr-val" id="val-swell">2.8 m</span>
+            </div>
+            <input type="range" id="slider-swell" min="0.5" max="8.0" step="0.1" value="2.8" oninput="onManualSensorChange('swell_height_m', this.value)" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Wind Speed</span>
+              <span class="curr-val" id="val-wind">24 kts</span>
+            </div>
+            <input type="range" id="slider-wind" min="5" max="60" step="1" value="24" oninput="onManualSensorChange('wind_knots', this.value)" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <span class="name">Ambient Air Temperature</span>
+              <span class="curr-val" id="val-temp">-4.5 °C</span>
+            </div>
+            <input type="range" id="slider-temp" min="-35" max="5" step="0.5" value="-4.5" oninput="onManualSensorChange('ambient_temp_c', this.value)" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Simulator Controls & Streaming Options -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>⏱️</span> Simulation Speed & Stream Controller</span>
+          </div>
+          <div class="panel-body">
+            <p style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px;">
+              Accelerate voyage progression along the plotted waypoints:
+            </p>
+
+            <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+              <button class="btn-secondary" id="sim-speed-1" onclick="setSimSpeed(1)">1x Realtime</button>
+              <button class="btn-secondary" id="sim-speed-5" onclick="setSimSpeed(5)">5x Speed</button>
+              <button class="btn-polar" id="sim-speed-20" onclick="setSimSpeed(20)">20x Fast</button>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; background: rgba(5, 11, 20, 0.6); border-radius: 8px; border: 1px solid var(--border-subtle);">
+              <div>
+                <div style="font-weight: 600; font-size: 0.85rem;">Continuous ML Telemetry Logging</div>
+                <div style="font-size: 0.72rem; color: #94a3b8;">Continuously append streaming sensor rows to training set</div>
+              </div>
+              <input type="checkbox" id="check-auto-log" style="width: 20px; height: 20px; cursor: pointer;" onchange="toggleAutoLog(this.checked)" />
+            </div>
+
+            <div style="margin-top: 14px; display: flex; gap: 10px;">
+              <button class="btn-polar" style="flex: 1;" onclick="POLAR_APP.logCurrentTelemetry(true)">
+                Log Current State Now
+              </button>
+              <button class="btn-secondary" style="flex: 1;" onclick="POLAR_APP.exportDatasetCSV()">
+                Download Dataset (.csv)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vessel Propulsion & Hull Specifications -->
+        <div class="glass-panel">
+          <div class="panel-header">
+            <span class="panel-title"><span>⚙️</span> Vessel Hydrodynamic Parameters</span>
+          </div>
+          <div class="panel-body" style="font-size: 0.8rem;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div class="metric-box">
+                <div class="metric-label">Displacement</div>
+                <div class="metric-value" style="font-size: 1.1rem;" id="spec-dwt">15,000 <span class="metric-unit">DWT</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Installed Power</div>
+                <div class="metric-value" style="font-size: 1.1rem;" id="spec-power">16.0 <span class="metric-unit">MW</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Max Ice Breaking</div>
+                <div class="metric-value" style="font-size: 1.1rem;" id="spec-ice-max">2.0 <span class="metric-unit">m</span></div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Hull Friction Coeff</div>
+                <div class="metric-value" style="font-size: 1.1rem;" id="spec-friction">0.110</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- External Script Dependencies (Leaflet) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Polaris System Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ml-engine.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/telemetry.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- UI Action Handlers -->
+  <script>
+    function setRouteMode(mode) {
+      if (window.POLAR_APP && window.POLAR_APP.setRouteMode) {
+        window.POLAR_APP.setRouteMode(mode);
+      }
+    }
+
+    function onManualSensorChange(key, value) {
+      if (window.POLAR_APP && window.POLAR_APP.telemetry) {
+        window.POLAR_APP.telemetry.updateSensor(key, value);
+      }
+    }
+
+    function setSimSpeed(mult) {
+      if (window.POLAR_APP && window.POLAR_APP.telemetry) {
+        window.POLAR_APP.telemetry.setSimSpeed(mult);
+        ['1', '5', '20'].forEach(s => {
+          const b = document.getElementById(`sim-speed-${s}`);
+          if (b) {
+            if (s === mult.toString()) {
+              b.className = 'btn-polar';
+            } else {
+              b.className = 'btn-secondary';
+            }
+          }
+        });
+      }
+    }
+
+    function toggleAutoLog(checked) {
+      if (window.POLAR_APP && window.POLAR_APP.telemetry) {
+        window.POLAR_APP.telemetry.state.autoLogToDataset = checked;
+      }
+    }
+
+    function toggleAudioMute() {
+      if (window.POLAR_AUDIO) {
+        const isMuted = window.POLAR_AUDIO.toggleMute();
+        const icon = document.getElementById('audio-icon');
+        if (icon) icon.innerText = isMuted ? '🔇' : '🔊';
+      }
+    }
+
+    function centerOnShip() {
+      if (window.POLAR_APP && window.POLAR_APP.telemetry) {
+        const s = window.POLAR_APP.telemetry.state;
+        const map = window.POLAR_MAP.getMap();
+        if (map) {
+          map.setView([s.lat, s.lng], 6);
+        }
+      }
+    }
+  </script>
+
+</body>
+</html>
